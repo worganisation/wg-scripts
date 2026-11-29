@@ -2,6 +2,12 @@
 
 <!-- version list -->
 
+## v2.6.0 (2026-11-29)
+
+### Features
+
+- Send Raspberry Pi host metrics directly to InfluxDB with a per-host Telegraf service. [Telemetry changes](https://github.com/worganisation/wg-scripts/pull/437)
+
 ## v2.5.0 (2026-11-19)
 
 ### Bug Fixes
