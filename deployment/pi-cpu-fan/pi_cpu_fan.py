@@ -16,6 +16,7 @@ from threading import Event
 from RPi import GPIO
 
 CONFIG_DIR = Path("/etc/pi-cpu-fan")
+THRESHOLD_FILE = Path("/var/lib/pi-cpu-fan/threshold_c")
 THERMAL = Path("/sys/class/thermal/thermal_zone0/temp")
 POLL_SECONDS = 5
 DWELL_SECONDS = 300
@@ -48,6 +49,32 @@ def settings(name: str) -> SectionProxy:
         parser.read_file(source)
 
     return parser["fan"]
+
+
+def threshold_c(controls: SectionProxy) -> float:
+    """Read the effective setpoint from local storage or the initial site configuration.
+
+    Args:
+        controls: The site's local fan controls.
+
+    Returns:
+        Effective threshold in degrees Celsius.
+
+    Raises:
+        OSError: The saved threshold cannot be read.
+        KeyError: The initial site configuration lacks its threshold.
+        ValueError: The stored value is invalid or outside the supported range.
+    """  # ruff: ignore[docstring-extraneous-exception] -- Input errors propagate.
+    try:
+        value = THRESHOLD_FILE.read_text(encoding="ascii")
+    except FileNotFoundError:
+        value = controls["threshold_c"]
+
+    threshold = float(value)
+    if not MIN_THRESHOLD_C <= threshold <= MAX_THRESHOLD_C:
+        raise ValueError("Fan threshold must be between 20 and 100 degrees Celsius")
+
+    return threshold
 
 
 def printer_idle() -> bool:
@@ -92,14 +119,9 @@ def requested_state(
     try:
         temperature = int(THERMAL.read_text(encoding="ascii")) / 1000
         controls = settings("controls.ini")
-        threshold = controls.getfloat("threshold_c")
+        threshold = threshold_c(controls)
         mode = controls["mode"]
-        if (
-            not 0 < temperature <= MAX_SENSOR_C
-            or threshold is None
-            or not MIN_THRESHOLD_C <= threshold <= MAX_THRESHOLD_C
-            or mode not in {"auto", "on", "off"}
-        ):
+        if not 0 < temperature <= MAX_SENSOR_C or mode not in {"auto", "on", "off"}:
             return True, "input_unavailable"
     except (OSError, ValueError, TypeError, KeyError, ConfigError):
         return True, "input_unavailable"

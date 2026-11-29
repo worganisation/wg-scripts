@@ -1,0 +1,17 @@
+[Unit]
+Description=Home Assistant CPU fan temperature threshold
+After=pi-cpu-fan.service
+Requisite=pi-cpu-fan.service
+PartOf=pi-cpu-fan.service
+
+[Service]
+User=pi
+StateDirectory=pi-cpu-fan
+StateDirectoryMode=0750
+ExecStart=/usr/bin/python3 /usr/local/lib/pi-cpu-fan/pi_fan_mqtt.py
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+
+[Install]
+WantedBy=pi-cpu-fan.service

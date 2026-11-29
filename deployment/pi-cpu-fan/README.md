@@ -37,9 +37,34 @@ threshold_c = 65
 mode = auto
 ```
 
-Use `threshold_c = 70` for CRTPi or carry over its owner's current threshold. Controls are reread every five seconds. Edit this file to change the threshold (20–100 °C) or select `auto`, `on` or `off`. Changes survive a reboot. An unreadable temperature or invalid controls requests immediate cooling. At 80 °C the fan starts regardless of mode or dwell time. A running fan stays on at or above 75 °C. Below that boundary normal changes respect a five-minute minimum dwell and, on OctoPi, the print hold. Startup requests cooling immediately.
+Use `threshold_c = 70` for CRTPi or carry over its owner's current threshold. Controls are reread every five seconds. Set the initial threshold (20–100 °C) here and select `auto`, `on` or `off`. Changes survive a reboot. An unreadable temperature or invalid controls requests immediate cooling. At 80 °C the fan starts regardless of mode or dwell time. A running fan stays on at or above 75 °C. Below that boundary normal changes respect a five-minute minimum dwell and, on OctoPi, the print hold. Startup requests cooling immediately.
 
-For OctoPi create a dedicated local OctoPrint account with only the **Status** permission and issue an API key for it. Create `/etc/pi-cpu-fan/octoprint.key` as `root:pi` with mode `0640` and enter the key using a local editor. The service reads only `GET /api/job` on `127.0.0.1:5000` before switching a running fan off. Printing, pausing, paused, unknown state, authentication failure and timeout hold the fan on. Each decision uses a fresh response. The journal contains only the requested fan state and a bounded reason.
+For OctoPi create a dedicated local OctoPrint account with only the **Status** permission and issue an API key for it. Create `/etc/pi-cpu-fan/octoprint.key` as `root:pi` with mode `0640` and enter the key using a local editor. The service reads only `GET /api/job` on `127.0.0.1:5000` before switching a running fan off. Printing, pausing, paused, unknown state, authentication failure and timeout hold the fan on. Each decision uses a fresh response. The controller journal records the fan state and decision reason.
+
+## Adjust the threshold in Home Assistant
+
+On each Pi that needs a Home Assistant control, install the distribution package `python3-paho-mqtt`. The MQTT service publishes one number in the MQTT integration, initially `number.octopi_fan_auto_on_threshold` or `number.crtpi_fan_auto_on_threshold`. The numeric box accepts whole degrees from 20 to 100 °C. Physical output, emergency cooling, print hold and `mode` stay under local control.
+
+Use the Pi's authorized credentials for the private LAN broker. If the Pi lacks a broker account, enroll it using the [MQTT broker runbook](https://github.com/worganisation/infrastructure/blob/main/docs/mqtt-broker.md). The bridge subscribes to `/homeassistant/<host>/pi_cpu_fan/threshold/set` and publishes retained state and availability under `/homeassistant/<host>/pi_cpu_fan/`. Its retained discovery topic is `homeassistant/number/<host>_fan_auto_on_threshold/config`. Give the service user read access to `/etc/pi-cpu-fan/mqtt.ini` with `root:pi` ownership and mode `0640`. Enter the real password in a local editor:
+
+```ini
+[fan]
+broker = 10.0.0.113
+username = octopi
+password = REPLACE_WITH_THIS_PI_BROKER_PASSWORD
+```
+
+Install the optional bridge files from the same reviewed checkout:
+
+```fish
+sudo install -m 0644 deployment/pi-cpu-fan/pi_fan_mqtt.py /usr/local/lib/pi-cpu-fan/
+sudo install -m 0644 deployment/pi-cpu-fan/pi-cpu-fan-mqtt.service /etc/systemd/system/
+sudo systemctl daemon-reload
+```
+
+Complete the local GPIO handoff below before starting the bridge. Once `pi-cpu-fan.service` is active, enable `pi-cpu-fan-mqtt.service` with `sudo systemctl enable --now pi-cpu-fan-mqtt.service`. The bridge reports its current setting and availability on each connection. Home Assistant sends a non-retained request. The displayed value updates after the Pi saves the threshold in `/var/lib/pi-cpu-fan/threshold_c`. This value takes precedence over the initial `controls.ini` threshold, including on the first temperature check after reboot. A new Pi without a saved value uses its configured site threshold. For a local adjustment once enrolled, atomically replace that single-value file in its own directory with a service-readable file or use the HA number. Keep manual mode in `controls.ini`. Losing broker access affects the HA control; the local fan carries on and the bridge retries independently.
+
+After enrollment, use the MQTT number to change the threshold by one degree. Confirm the value displayed by HA matches `cat /var/lib/pi-cpu-fan/threshold_c`, then restore the desired setting. During a maintenance window stop just the MQTT bridge: the number becomes unavailable and the local controller continues. Restart the bridge and confirm the acknowledged threshold returns. Decommission a bridge by disabling it and clearing its retained discovery, state and availability topics.
 
 ## Transfer one pin
 
