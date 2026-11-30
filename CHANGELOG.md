@@ -2,6 +2,18 @@
 
 <!-- version list -->
 
+## v2.7.0 (2026-11-30)
+
+### Features
+
+- Advertise DHT22 ambient temperature and humidity sensors to Home Assistant over MQTT discovery. [Discovery publisher](https://github.com/worganisation/wg-scripts/pull/442)
+- Deploy stable releases to OctoPi and refresh its active user services. [OctoPi deployment](https://github.com/worganisation/wg-scripts/pull/443) · [User services](https://github.com/worganisation/wg-scripts/pull/444)
+- Support local CPU fan control during telemetry outages on enrolled Pis. [Fan control](https://github.com/worganisation/wg-scripts/pull/436)
+
+### Bug Fixes
+
+- Handle missing network rates in Pi Stats MQTT discovery. [Network sensors](https://github.com/worganisation/wg-scripts/pull/429)
+
 ## v2.6.0 (2026-11-29)
 
 ### Features
