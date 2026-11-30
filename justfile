@@ -179,6 +179,9 @@ restart-all:
         if [[ -f "/etc/systemd/system/${service}.service" ]]; then
             echo "Restarting ${service}.service"
             just restart "${service}"
+        elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/${service}.service" ]]; then
+            echo "Restarting active user unit ${service}.service"
+            systemctl --user try-restart "${service}.service"
         else
             echo "${service}.service is not installed"
         fi
