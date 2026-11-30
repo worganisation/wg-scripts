@@ -33,7 +33,7 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name }}
           SSH_CONFIG: ${{ steps.ssh.outputs.config }}
-          WG_SCRIPTS_HOSTS: pi@10.0.0.51,worgarside@10.0.0.241,worgarside@10.0.0.52
+          WG_SCRIPTS_HOSTS: worgarside@10.0.0.50,pi@10.0.0.51,worgarside@10.0.0.241,worgarside@10.0.0.52
         run: |
           set -uo pipefail
 

@@ -36,7 +36,7 @@ releases are cut by python-semantic-release on `main`.
 
 ## Auto-deploy on release
 
-Manually dispatch Semantic Release on `main` to publish a version. Stable published releases trigger the CC self-hosted Linux runner to deploy that tag over direct LAN SSH. The workflow declares `pi@10.0.0.51` (mtrxpi), `worgarside@10.0.0.241` (vaultpi), and `worgarside@10.0.0.52` (vsmppi). OpenWrt owns these DHCP reservations, and infrastructure owns the runner's TCP 22 allowlist.
+Manually dispatch Semantic Release on `main` to publish a version. Stable published releases trigger the CC self-hosted Linux runner to deploy that tag over direct LAN SSH. The workflow declares `worgarside@10.0.0.50` (OctoPi), `pi@10.0.0.51` (mtrxpi), `worgarside@10.0.0.241` (vaultpi), and `worgarside@10.0.0.52` (vsmppi). Infrastructure owns the runner's TCP 22 allowlist.
 
 The runner invokes `just deploy <tag>` in `/home/<user>/wg-scripts`. Unreachable hosts are warned and skipped; the job fails if no host succeeds. Re-run the original release deployment to retry the same tag, including after powering on an offline Pi. Publish a reviewed revert release for a source rollback. Deployments serialize across releases so two tags cannot update the Pis concurrently.
 
@@ -57,7 +57,7 @@ Use the `production-deploy` environment, or repository settings for private repo
 | Kind | Name | Notes |
 | --- | --- | --- |
 | Secret | `DEPLOY_SSH_PRIVATE_KEY` | Private half of the deployment public key installed on each Pi |
-| Var | `DEPLOY_SSH_KNOWN_HOSTS` | Independently verified OpenSSH host-key entries for all three LAN addresses |
+| Var | `DEPLOY_SSH_KNOWN_HOSTS` | Independently verified OpenSSH host-key entries for each deployment target |
 
 Verify host keys through an existing trusted administrative connection before enrolling them. Keep vsmppi's verified key configured while it is powered off; deployment never discovers or automatically trusts new keys.
 
