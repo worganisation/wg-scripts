@@ -14,3 +14,7 @@ This repository contains personal scripts whose failures become apparent quickly
   functional findings and mention that tests were intentionally omitted.
 - Validate changes with the existing lint, formatting, type-checking, and prek
   checks. Use a small manual smoke check only when it materially reduces risk.
+
+## Release policy
+
+Publish releases by manually dispatching Semantic Release on `main`. Keep the deployment trigger on stable published releases.
