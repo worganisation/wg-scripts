@@ -51,6 +51,7 @@ reportImplicitStringConcatenation = "none"
 pythonVersion = "3.14"
 
 [tool.ruff]
+per-file-target-version = { "deployment/pi-cpu-fan/*.py" = "py39" }
 fix = true
 preview = true
 line-length = 90
