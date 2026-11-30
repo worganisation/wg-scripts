@@ -171,12 +171,13 @@ restart-all:
     #!/usr/bin/env bash
     set -euo pipefail
     for service in $(just _services); do
-        if [[ "$service" == pi_stats && -f /etc/systemd/system/wg-pi-telegraf.service ]] &&
-           ! systemctl is-enabled --quiet pi_stats.service && ! systemctl is-active --quiet pi_stats.service; then
-            echo "Skipping retired pi_stats.service"
-            continue
-        fi
         if [[ -f "/etc/systemd/system/${service}.service" ]]; then
+            if [[ "$service" == pi_stats && -f /etc/systemd/system/wg-pi-telegraf.service ]] &&
+               ! systemctl is-enabled --quiet pi_stats.service && ! systemctl is-active --quiet pi_stats.service; then
+                echo "Skipping retired pi_stats.service"
+                continue
+            fi
+
             echo "Restarting ${service}.service"
             just restart "${service}"
         elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/${service}.service" ]]; then
