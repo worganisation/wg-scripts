@@ -2,6 +2,64 @@
 
 <!-- version list -->
 
+## v2.7.0 (2026-11-30)
+
+### Bug Fixes
+
+- Handle missing network rates in MQTT discovery
+  ([#429](https://github.com/worganisation/wg-scripts/pull/429),
+  [`1c25af1`](https://github.com/worganisation/wg-scripts/commit/1c25af158aacceb87bb69608dfec036952bc78de))
+
+- Refresh active user services on release deployment
+  ([#444](https://github.com/worganisation/wg-scripts/pull/444),
+  [`441b4ee`](https://github.com/worganisation/wg-scripts/commit/441b4ee3666ca7e1bd2d900834c9b474a2bd12a5))
+
+### Chores
+
+- Standardise semantic-release defaults
+  ([#423](https://github.com/worganisation/wg-scripts/pull/423),
+  [`87d2e95`](https://github.com/worganisation/wg-scripts/commit/87d2e953b42733789cc9b4a351c61e990f122151))
+
+- **deps**: Bump certifi from 2026.6.17 to 2026.10.19
+  ([#424](https://github.com/worganisation/wg-scripts/pull/424),
+  [`e273567`](https://github.com/worganisation/wg-scripts/commit/e273567e415e9e63cceb70df75c93bdbd42eba6f))
+
+- **deps**: Bump urllib3 from 2.7.0 to 2.8.0
+  ([#421](https://github.com/worganisation/wg-scripts/pull/421),
+  [`2cc4199`](https://github.com/worganisation/wg-scripts/commit/2cc4199c55219b020f4367d886f8d5efdfa856cc))
+
+- **sync**: Pin github-config-files workflows to 0.14.4
+  ([#439](https://github.com/worganisation/wg-scripts/pull/439),
+  [`d39246b`](https://github.com/worganisation/wg-scripts/commit/d39246bcab3344357c1f8997378c116843a5f5d7))
+
+### Continuous Integration
+
+- 🤖 `prek autoupdate` ([#410](https://github.com/worganisation/wg-scripts/pull/410),
+  [`f907769`](https://github.com/worganisation/wg-scripts/commit/f90776915722297ec07160988e0c9d57dd611e7a))
+
+### Documentation
+
+- Explain shared Pi writer enrollment and rotation
+  ([#441](https://github.com/worganisation/wg-scripts/pull/441),
+  [`bb9802d`](https://github.com/worganisation/wg-scripts/commit/bb9802dc4b95906d62ad1af7db37958e9ed0d743))
+
+- Record the manual release policy ([#419](https://github.com/worganisation/wg-scripts/pull/419),
+  [`8b5ac39`](https://github.com/worganisation/wg-scripts/commit/8b5ac39fb245aeb49ed2acc4e66bc419fe4eb41a))
+
+### Features
+
+- Advertise DHT22 sensors through MQTT discovery
+  ([#442](https://github.com/worganisation/wg-scripts/pull/442),
+  [`08b2d9e`](https://github.com/worganisation/wg-scripts/commit/08b2d9ee7076bbab4a85a56b869e3dbc6748ea8c))
+
+- Deploy stable releases to OctoPi ([#443](https://github.com/worganisation/wg-scripts/pull/443),
+  [`ebc4024`](https://github.com/worganisation/wg-scripts/commit/ebc4024e95e85fd3b1c906cb864ecb6a1883b8ca))
+
+- **pi**: Control CPU cooling locally during telemetry outages
+  ([#436](https://github.com/worganisation/wg-scripts/pull/436),
+  [`b5374e7`](https://github.com/worganisation/wg-scripts/commit/b5374e757eab68f72eb12004e9ff7a3caa23eeee))
+
+
 ## v2.6.0 (2026-11-29)
 
 ### Features
