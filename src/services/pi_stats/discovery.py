@@ -290,14 +290,6 @@ def _fixed_components(hostname: str) -> dict[str, dict[str, Any]]:
         ),
         _sensor_component(
             hostname=hostname,
-            metric="wg_scripts_version",
-            name="wg-scripts Version",
-            value_template="{{ value_json.wg_scripts_version }}",
-            icon="mdi:package-variant-closed",
-            force_update=False,
-        ),
-        _sensor_component(
-            hostname=hostname,
             metric="local_ip_address",
             name="Local IP Address",
             value_template=(

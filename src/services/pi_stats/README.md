@@ -151,7 +151,7 @@ On connect, `pi_stats` publishes a retained device-discovery payload to:
 That creates one Home Assistant device containing:
 
 - Fixed sensors with stable IDs (`sensor.<hostname>_cpu_usage`,
-  `sensor.<hostname>_wg_scripts_version`, etc.)
+  `sensor.<hostname>_cpu_temperature`, etc.)
 - System-health sensors: CPU frequency, swap usage, I/O wait, network rates,
   pending updates
 - Problem/connectivity binary sensors: throttling active / since boot, network
