@@ -2,6 +2,27 @@
 
 <!-- version list -->
 
+## v2.8.0 (2026-12-01)
+
+### Bug Fixes
+
+- **deploy**: Record per-Pi release outcomes
+  ([#446](https://github.com/worganisation/wg-scripts/pull/446),
+  [`52d1502`](https://github.com/worganisation/wg-scripts/commit/52d15023e90329c422beb7d5ab73e0445ff9a0af))
+
+### Chores
+
+- **sync**: Pin github-config-files workflows to 0.14.5
+  ([#447](https://github.com/worganisation/wg-scripts/pull/447),
+  [`5139908`](https://github.com/worganisation/wg-scripts/commit/513990892341d0545d38aae27b9bc096aa13bf0e))
+
+### Features
+
+- Report the installed wg-scripts version through Telegraf
+  ([#448](https://github.com/worganisation/wg-scripts/pull/448),
+  [`cd25082`](https://github.com/worganisation/wg-scripts/commit/cd250823b23d2fe41c6899aa23e0c35a484c7366))
+
+
 ## v2.7.0 (2026-11-30)
 
 ### Bug Fixes
