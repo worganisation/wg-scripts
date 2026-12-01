@@ -51,6 +51,22 @@ install -m 0644 "$source_dir/telegraf.conf" "$config/"
 install -m 0644 "$source_dir/hardware.py" "$source_dir/mounts.py" "$helpers/"
 install -m 0644 "$source_dir/../../src/services/pi_stats/mount_health.py" "$helpers/"
 install -m 0755 "$source_dir/apt-updates" "$helpers/"
+# Use the distribution installed in the service environment after uv sync.
+metadata=("$source_dir"/../../.venv/lib/python*/site-packages/wg_scripts-*.dist-info/METADATA)
+if [[ ${#metadata[@]} == 1 && -f ${metadata[0]} ]]; then
+    version=$(sed -n 's/^Version: //p' "${metadata[0]}")
+    if [[ ! $version =~ ^[0-9][A-Za-z0-9.+!-]*$ ]]; then
+        echo "Invalid installed wg-scripts version." >&2
+        exit 1
+    fi
+
+    printf 'wg_scripts version="%s"\n' "$version" > "$config/version.lp"
+    chmod 0644 "$config/version.lp"
+    install -m 0644 "$source_dir/version.conf" "$config/inputs.d/"
+else
+    rm -f "$config/inputs.d/version.conf" "$config/version.lp"
+fi
+
 if [[ -r /proc/net/wireless ]]; then
     install -m 0644 "$source_dir/wireless.conf" "$config/inputs.d/"
 else
