@@ -166,7 +166,7 @@ reinstall-all:
         fi
     done
 
-# Restart all installed services
+# Restart installed services and refresh enrolled Pi fan services
 restart-all:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -187,6 +187,34 @@ restart-all:
             echo "${service}.service is not installed"
         fi
     done
+
+    just _refresh-pi-cpu-fan
+
+# Refresh installed Pi fan service files and restart active units.
+[private]
+_refresh-pi-cpu-fan:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source_dir=deployment/pi-cpu-fan
+    units_dir=/etc/systemd/system
+    scripts_dir=/usr/local/lib/pi-cpu-fan
+
+    if [[ ! -f "$units_dir/pi-cpu-fan.service" ]]; then
+        exit 0
+    fi
+
+    units=(pi-cpu-fan.service)
+    sudo install -d -m 0755 "$scripts_dir"
+    sudo install -m 0644 "$source_dir/pi_cpu_fan.py" "$scripts_dir/pi_cpu_fan.py"
+    sudo install -m 0644 "$source_dir/pi-cpu-fan.service" "$units_dir/"
+    if [[ -f "$units_dir/pi-cpu-fan-mqtt.service" ]]; then
+        sudo install -m 0644 "$source_dir/pi_fan_mqtt.py" "$scripts_dir/pi_fan_mqtt.py"
+        sudo install -m 0644 "$source_dir/pi-cpu-fan-mqtt.service" "$units_dir/"
+        units+=(pi-cpu-fan-mqtt.service)
+    fi
+
+    sudo systemctl daemon-reload
+    sudo systemctl try-restart "${units[@]}"
 
 # Refresh an explicitly enrolled Telegraf instance during a release.
 [private]
