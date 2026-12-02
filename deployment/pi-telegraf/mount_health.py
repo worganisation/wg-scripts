@@ -146,14 +146,25 @@ def _parse_mount_check(index: int, item: object) -> MountCheck:
 
 
 def parse_mount_checks(raw: str) -> tuple[MountCheck, ...]:
-    """Parse and validate ``PI_STATS_MOUNTS_JSON``."""
+    """Parse and validate the Telegraf mount-check configuration.
+
+    Args:
+        raw: JSON text from the mount-check configuration file.
+
+    Returns:
+        Mount checks in configuration order.
+
+    Raises:
+        ValueError: The JSON is invalid or a mount check has an invalid value.
+        TypeError: The JSON is not a list or a mount check has an invalid type.
+    """
     try:
         value = json.loads(raw)
     except json.JSONDecodeError as exc:
-        raise ValueError("PI_STATS_MOUNTS_JSON must be valid JSON") from exc
+        raise ValueError("Mount-check configuration must be valid JSON") from exc
 
     if not isinstance(value, list):
-        raise TypeError("PI_STATS_MOUNTS_JSON must be a JSON list")
+        raise TypeError("Mount-check configuration must be a JSON list")
 
     checks: list[MountCheck] = []
     identifiers: set[str] = set()

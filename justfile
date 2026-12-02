@@ -90,7 +90,7 @@ setup-service service:
 _services:
     #!/usr/bin/env bash
     set -euo pipefail
-    find src/services -mindepth 1 -maxdepth 1 -type d ! -name '__pycache__' -exec basename {} \;
+    find src/services -mindepth 2 -maxdepth 2 -type f -path 'src/services/*/*.service' -exec basename {} .service \;
 
 # Stop all installed services
 stop-all:
