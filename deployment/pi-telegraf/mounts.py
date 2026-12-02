@@ -1,4 +1,4 @@
-"""Publish one bounded Influx line per enrolled mount using the pi_stats checks."""
+"""Publish one bounded Influx line per enrolled mount with its health and first failing reason."""
 
 from __future__ import annotations
 

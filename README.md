@@ -63,4 +63,4 @@ Verify host keys through an existing trusted administrative connection before en
 
 ## Raspberry Pi telemetry
 
-[Pi Telegraf enrollment](deployment/pi-telegraf/README.md) installs a direct writer to CT111. Each Pi can be enrolled and checked alongside its MQTT publisher before its Home Assistant consumers are switched.
+[Pi Telegraf enrollment](deployment/pi-telegraf/README.md) installs a direct writer to CT111. Home Assistant reads uptime and selected health metrics from InfluxDB. Grafana shows per-host usage, network and hardware trends.

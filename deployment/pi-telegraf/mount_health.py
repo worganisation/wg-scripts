@@ -1,4 +1,4 @@
-"""Mount-health configuration and inspection for ``pi_stats``."""
+"""Configure and inspect the Linux mounts reported by Telegraf."""
 
 from __future__ import annotations
 

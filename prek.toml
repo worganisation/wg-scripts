@@ -125,7 +125,6 @@ hooks = [
     additional_dependencies = [
       "paho-mqtt==2.1.0",
       "pigpio==1.78",
-      "psutil==7.2.2",
       "pydantic==2.13.4",
       "requests==2.34.2",
       "wg-utilities==5.17.4"
