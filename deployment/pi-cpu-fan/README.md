@@ -66,6 +66,10 @@ Complete the local GPIO handoff below before starting the bridge. Once `pi-cpu-f
 
 After enrollment, use the MQTT number to change the threshold by one degree. Confirm the value displayed by HA matches `cat /var/lib/pi-cpu-fan/threshold_c`, then restore the desired setting. During a maintenance window stop just the MQTT bridge: the number becomes unavailable and the local controller continues. Restart the bridge and confirm the acknowledged threshold returns. Decommission a bridge by disabling it and clearing its retained discovery, state and availability topics.
 
+## Release updates
+
+On a Pi with the system controller unit installed, `just deploy` and `just update` refresh its Python code and systemd unit. They also refresh the MQTT bridge if its unit is installed. Systemd reloads the unit definitions and restarts active fan services. Use systemd drop-ins for host-specific service options such as the service user. The refresh preserves drop-ins, GPIO settings, credentials and the saved threshold.
+
 ## Transfer one pin
 
 1. Check the new host files and take note of the working settings for the existing GPIO and MQTT handlers. Disable the corresponding Home Assistant **CPU fan control** automation and manual command sources during the handoff. Its retained command can still be replayed to a subscribed driver.
