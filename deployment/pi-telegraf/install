@@ -67,6 +67,13 @@ else
     rm -f "$config/inputs.d/version.conf" "$config/version.lp"
 fi
 
+if grep -qx 'PI_HOST=octopi' "$config/identity.env"; then
+    install -m 0755 "$source_dir/octopi-network-route" "$helpers/"
+    install -m 0644 "$source_dir/octopi-metadata.conf" "$config/inputs.d/"
+else
+    rm -f "$config/inputs.d/octopi-metadata.conf"
+fi
+
 if [[ -r /proc/net/wireless ]]; then
     install -m 0644 "$source_dir/wireless.conf" "$config/inputs.d/"
 else

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Report the source address used to reach the enrolled IPv4 InfluxDB endpoint.
+authority=${PI_INFLUX_URL#http://}
+exec /usr/bin/ip -j -4 route get "${authority%:*}"
