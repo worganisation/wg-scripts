@@ -2,6 +2,28 @@
 
 <!-- version list -->
 
+## v3.0.0 (2026-12-03)
+
+### Chores
+
+- Sync shared configuration from github-config-files 0.14.6
+  ([#449](https://github.com/worganisation/wg-scripts/pull/449),
+  [`243cc3f`](https://github.com/worganisation/wg-scripts/commit/243cc3fd923792accb8ea0548bc2cac5e7711cd7))
+
+### Features
+
+- Refresh installed Pi fan services on deploy
+  ([#452](https://github.com/worganisation/wg-scripts/pull/452),
+  [`2d5683f`](https://github.com/worganisation/wg-scripts/commit/2d5683f053dac340448009b07e9c3bb1d0f30870))
+
+- Retire the Pi Stats MQTT publisher ([#451](https://github.com/worganisation/wg-scripts/pull/451),
+  [`6f9e23e`](https://github.com/worganisation/wg-scripts/commit/6f9e23e00beb2c5b70c7393a9e4089ebcb335369))
+
+- **telegraf**: Report OctoPi collector start time and IP
+  ([#450](https://github.com/worganisation/wg-scripts/pull/450),
+  [`3ab5bfd`](https://github.com/worganisation/wg-scripts/commit/3ab5bfd28e6d45337a858276ec2b4d646c758f87))
+
+
 ## v2.8.0 (2026-12-01)
 
 ### Bug Fixes
