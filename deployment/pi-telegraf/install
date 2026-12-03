@@ -49,7 +49,7 @@ fi
 install -d -m 0755 "$config/inputs.d" "$helpers"
 install -m 0644 "$source_dir/telegraf.conf" "$config/"
 install -m 0644 "$source_dir/hardware.py" "$source_dir/mounts.py" "$helpers/"
-install -m 0644 "$source_dir/../../src/services/pi_stats/mount_health.py" "$helpers/"
+install -m 0644 "$source_dir/mount_health.py" "$helpers/"
 install -m 0755 "$source_dir/apt-updates" "$helpers/"
 # Use the distribution installed in the service environment after uv sync.
 metadata=("$source_dir"/../../.venv/lib/python*/site-packages/wg_scripts-*.dist-info/METADATA)

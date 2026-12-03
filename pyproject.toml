@@ -13,7 +13,6 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
     "wg-utilities[devices.dht22,exceptions,logging,mqtt]>=5.7.0",
-    "psutil",
     "pigpio",
     "dot3k; sys_platform == 'linux'",
 ]

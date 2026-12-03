@@ -86,44 +86,11 @@ setup-service service:
     just enable {{ service }}
     just restart {{ service }}
 
-# Grant passwordless smartctl for pi_stats (requires: sudo apt install smartmontools)
-setup-smart:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    service_user="${SUDO_USER:-$(id -un)}"
-    destination="/etc/sudoers.d/pi_stats-smartctl"
-    smartctl_path="/usr/sbin/smartctl"
-
-    if [[ ! -x "${smartctl_path}" ]]; then
-        echo "smartctl not found at ${smartctl_path}." >&2
-        echo "Install it first: sudo apt install smartmontools" >&2
-        exit 1
-    fi
-
-    if [[ "${service_user}" == *[!A-Za-z0-9_.-]* ]]; then
-        echo "Unsupported service user for sudoers: ${service_user}" >&2
-        exit 1
-    fi
-
-    rendered="$(mktemp)"
-    trap 'rm -f "$rendered"' EXIT
-    printf '%s ALL=(root) NOPASSWD: %s\n' "${service_user}" "${smartctl_path}" > "${rendered}"
-    chmod 0440 "${rendered}"
-
-    if ! visudo -cf "${rendered}" >/dev/null; then
-        echo "Generated sudoers snippet failed visudo validation" >&2
-        exit 1
-    fi
-
-    sudo install -m 0440 "${rendered}" "${destination}"
-    echo "Installed ${destination} for user ${service_user}"
-    echo "Restart pi_stats to pick up SMART disks: just restart pi_stats"
-
 [private]
 _services:
     #!/usr/bin/env bash
     set -euo pipefail
-    find src/services -mindepth 1 -maxdepth 1 -type d ! -name '__pycache__' -exec basename {} \;
+    find src/services -mindepth 2 -maxdepth 2 -type f -path 'src/services/*/*.service' -exec basename {} .service \;
 
 # Stop all installed services
 stop-all:
@@ -172,12 +139,6 @@ restart-all:
     set -euo pipefail
     for service in $(just _services); do
         if [[ -f "/etc/systemd/system/${service}.service" ]]; then
-            if [[ "$service" == pi_stats && -f /etc/systemd/system/wg-pi-telegraf.service ]] &&
-               ! systemctl is-enabled --quiet pi_stats.service && ! systemctl is-active --quiet pi_stats.service; then
-                echo "Skipping retired pi_stats.service"
-                continue
-            fi
-
             echo "Restarting ${service}.service"
             just restart "${service}"
         elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/${service}.service" ]]; then
