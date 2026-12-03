@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.0.1 (2026-12-03)
+
+### Bug Fixes
+
+- Control the OctoPi CPU fan by temperature
+  ([#453](https://github.com/worganisation/wg-scripts/pull/453),
+  [`d205197`](https://github.com/worganisation/wg-scripts/commit/d2051977ed830d89ba381d8165e4e76b38a813ca))
+
+
 ## v3.0.0 (2026-12-03)
 
 ### Chores
