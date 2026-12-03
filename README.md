@@ -40,6 +40,8 @@ Manually dispatch Semantic Release on `main` to publish a version. Stable publis
 
 The runner invokes `just deploy <tag>` in `/home/<user>/wg-scripts`. The GitHub job summary and Slack release thread list which Pis deployed and the reason for each failure. The job fails if no host succeeds. Re-run the original release deployment to retry the same tag, including after powering on an offline Pi. Publish a reviewed revert release for a source rollback. Deployments serialize across releases so two tags cannot update the Pis concurrently.
 
+Before publishing a release without `pi_stats.service`, complete the [consumer handoff and unit retirement](deployment/pi-telegraf/README.md#retire-an-existing-pi-stats-service) on every deployment target that has the publisher installed. Apply the same procedure before a manual upgrade, including when bringing an offline Pi back into service.
+
 ### One-time Pi setup
 
 Use a verified administrative SSH connection to install the deployment public key:

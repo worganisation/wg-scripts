@@ -47,6 +47,9 @@ To rotate the shared writer, issue a replacement with write access to the indivi
 
 ## Retire an existing Pi Stats service
 
-Before upgrading a Pi that runs `pi_stats.service`, verify direct uptime and hardware readings in InfluxDB and check that Home Assistant dashboards, alerts and fan controls have a working replacement. Run `sudo systemctl disable --now pi_stats.service` for a system unit or `systemctl --user disable --now pi_stats.service` for a user unit. Remove its unit file and reload the corresponding systemd manager. Remove `/etc/sudoers.d/pi_stats-smartctl` if the Pi Stats SMART setup installed it; Telegraf uses its own narrowly scoped SMART permissions.
+1. Verify fresh uptime and hardware readings from that Pi in InfluxDB. Check that the live dashboards and alerts use those readings. On OctoPi and CRTPi, complete the [local CPU fan handoff](../pi-cpu-fan/README.md) before retiring the publisher.
+2. Inspect `systemctl show pi_stats.service -p LoadState -p FragmentPath -p UnitFileState -p ActiveState` and repeat with `systemctl --user show` from the service owner's login. Retire each installed unit, including disabled units.
+3. Run `sudo systemctl disable --now pi_stats.service` for a system unit or `systemctl --user disable --now pi_stats.service` as the user that owns the unit. Remove the file at the reported `FragmentPath` and run `sudo systemctl daemon-reload` or `systemctl --user daemon-reload` in the same manager. Verify both scopes report `LoadState=not-found` and `ActiveState=inactive` before upgrading. This also keeps a rollback to an older tag from picking up an installed Pi Stats unit.
+4. Remove `/etc/sudoers.d/pi_stats-smartctl` if the Pi Stats SMART setup installed it. Telegraf uses its own narrowly scoped SMART permissions.
 
 After the host’s consumers switch, use an authorized MQTT client on the [managed broker](https://github.com/worganisation/infrastructure/blob/main/docs/mqtt-broker.md) to publish an empty retained message to `homeassistant/device/<hostname>_pi_stats/config`. Keep the host's broker account and other MQTT services wherever they still have consumers.
