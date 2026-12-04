@@ -49,6 +49,8 @@ def throttling_fields() -> list[str]:
                     f"throttled_flags={flags}i",
                     f"throttling_active={str(bool(flags & 0xF)).lower()}",
                     f"throttling_occurred={str(bool(flags & 0xF0000)).lower()}",
+                    f"undervoltage_active={str(bool(flags & 1)).lower()}",
+                    f"undervoltage_occurred={str(bool(flags & (1 << 16))).lower()}",
                 ]
 
     return []
