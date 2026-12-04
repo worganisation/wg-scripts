@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v3.1.0 (2026-12-04)
+
+### Features
+
+- **telegraf**: Report collector metadata on every Pi
+  ([#456](https://github.com/worganisation/wg-scripts/pull/456),
+  [`a385f7f`](https://github.com/worganisation/wg-scripts/commit/a385f7f0a9c8e48d2d394730f92078354b84ba23))
+
+
 ## v3.0.1 (2026-12-03)
 
 ### Bug Fixes
