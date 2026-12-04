@@ -6,7 +6,8 @@ One Telegraf process on each enrolled Pi writes samples directly to the private 
 | --- | --- |
 | `system`, `cpu`, `mem`, `swap` | `uptime` in seconds and `load1/5/15`, `usage_idle` and `usage_iowait` for `cpu=cpu-total`, memory and swap `used_percent`. Uptime point time is the heartbeat. |
 | `disk`, `net`, `pi_link`, `wireless` | Capacity and free space on the selected mounted `path`. Network counters by physical `interface`, link `up` and Wi-Fi `level` in dBm where the driver reports it. Compute traffic rates from non-negative counter differences. |
-| `pi_hardware`, `pi_packages` | `temperature_c`, `frequency_mhz`, `throttling_active`, `throttling_occurred`, raw flags, `fan_speed_rpm`, `fan_pwm_percent` and `reboot_required`. Pending package count comes from the local apt cache every six hours. Unavailable hardware fields are omitted. |
+| `pi_hardware`, `pi_packages` | `temperature_c`, `frequency_mhz`, `throttling_active`, `throttling_occurred`, `undervoltage_active`, `undervoltage_occurred`, raw flags, `fan_speed_rpm`, `fan_pwm_percent` and `reboot_required`. The `*_occurred` flags report events since boot. Pending package count comes from the local apt cache every six hours. Unavailable hardware fields are omitted. |
+| `internal_write` | `buffer_size`, `metrics_dropped` and `write_errors` for the collector's InfluxDB output. Use heartbeat freshness to detect a live write outage and these fields to investigate after writes resume. |
 | `pi_mount` | `mount` tag, boolean `healthy` and the first failing `reason` or `ok`. VaultPi checks exact mountpoint, source identity, read/write state and required child directories using Linux mountinfo. |
 | `smart_device`, `smart_attribute` | Every five minutes on VaultPi, `health_ok`, `temp_c` and supported wear readings by `device`. ATA reallocated and pending sector counts use `raw_value` for attribute IDs 5 and 197. NVMe wear uses `percentage_used`. Sleeping disks can omit a sample. |
 
