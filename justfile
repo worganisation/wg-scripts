@@ -204,35 +204,6 @@ update:
     just _refresh-pi-telegraf
     just restart-all
 
-# Install Tailscale (if needed) and join the tailnet using this host's short
-# MagicDNS hostname. Create a reusable auth key at
-# https://login.tailscale.com/admin/settings/keys then:
-#   just setup-tailscale tskey-auth-XXXX
-setup-tailscale auth_key:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [[ -z "{{ auth_key }}" ]]; then
-        echo "Usage: just setup-tailscale tskey-auth-XXXX" >&2
-        exit 1
-    fi
-    if ! command -v tailscale >/dev/null 2>&1; then
-        echo "Installing Tailscale…"
-        curl -fsSL https://tailscale.com/install.sh | sh
-    else
-        echo "Tailscale already installed: $(tailscale version | head -n1)"
-    fi
-
-    node_hostname="$(hostname -s)"
-    echo "Bringing Tailscale up as ${node_hostname}…"
-    sudo tailscale up \
-        --hostname="${node_hostname}" \
-        --accept-dns=true \
-        --auth-key="{{ auth_key }}"
-    echo
-    sudo tailscale status
-    echo
-    echo "MagicDNS name should match WG_SCRIPTS_HOSTS (e.g. ${node_hostname})."
-
 # Install the shared CI deploy SSH public key into ~/.ssh/authorized_keys.
 # Pass a .pub file path or the key line itself (same key on every Pi):
 #   just setup-deploy-key ./wg-scripts-deploy.pub
