@@ -74,6 +74,7 @@ while read -r name user host; do
 done <<'HOSTS'
 OctoPi worgarside 10.0.0.50
 MtrxPi pi 10.0.0.51
+GrowPi worgarside 10.0.0.53
 VaultPi worgarside 10.0.0.241
 VSMPPi worgarside 10.0.0.52
 HOSTS
