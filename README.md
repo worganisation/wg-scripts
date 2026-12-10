@@ -2,6 +2,27 @@
 
 Raspberry Pi services for MQTT, GPIO, DHT22, and system stats.
 
+## OctoPi print archive
+
+The [OctoPi archive timer](deployment/octoprint-archive/) runs at 03:00 local time. It keeps local G-code for seven days when the **latest** print succeeded and 30 days otherwise, including files with no print history. Age starts at the later of upload and last print. A busy printer skips the run. The selected file stays in OctoPrint.
+
+On OctoPi, save an OctoPrint application key for a user with status, file listing and deletion permissions in `/home/worgarside/.config/octoprint-archive.key` as a single line readable only by `worgarside` (mode `0600`). From the deployed checkout at `/home/worgarside/wg-scripts`, preview the candidates before enabling the timer.
+
+```fish
+.venv/bin/python deployment/octoprint-archive/archive.py
+```
+
+Install the units on OctoPi only. Repeat the install and reload when the units change. The service runs the script from the deployed release with `--apply`.
+
+```fish
+sudo install -m 0644 deployment/octoprint-archive/octoprint-archive.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now octoprint-archive.timer
+journalctl -u octoprint-archive.service
+```
+
+The script verifies a SHA-256 copy in `/home/worgarside/print-archive/YYYY/MM/` before removing the original through OctoPrint. The month is the last activity month in UTC. Subfolders are preserved. A matching copy can be reused on retry. A conflicting copy leaves the original in place and logs a warning. Archives remain on the same Pi indefinitely. To restore a file, upload its G-code through OctoPrint. Print history is not restored.
+
 ## Development
 
 Requires Python 3.14+ and [uv](https://docs.astral.sh/uv/).
