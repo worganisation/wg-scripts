@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v3.1.1 (2026-12-10)
+
+### Bug Fixes
+
+- Update GrowPi with the rest of the Telegraf fleet
+  ([#457](https://github.com/worganisation/wg-scripts/pull/457),
+  [`cd0543d`](https://github.com/worganisation/wg-scripts/commit/cd0543d7ecba888ae6b9332ffced42a3b0f76596))
+
+### Chores
+
+- Remove Pi Tailscale enrollment recipe
+  ([#454](https://github.com/worganisation/wg-scripts/pull/454),
+  [`732eea9`](https://github.com/worganisation/wg-scripts/commit/732eea92ff182096d80d1778d17361318d4dbb06))
+
+- Sync shared configuration from github-config-files 0.14.7
+  ([#458](https://github.com/worganisation/wg-scripts/pull/458),
+  [`ed749d0`](https://github.com/worganisation/wg-scripts/commit/ed749d01cc4d9c22b4e868e88ea0ce261bde4da5))
+
+
 ## v3.1.0 (2026-12-04)
 
 ### Features
