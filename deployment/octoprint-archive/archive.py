@@ -12,9 +12,10 @@ from datetime import UTC, datetime, timedelta
 from hashlib import file_digest
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, mkdtemp
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 from urllib.parse import quote
+from uuid import uuid4
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
 UPLOADS = Path.home() / ".octoprint/uploads"
 ARCHIVE = Path.home() / "print-archive"
 LOGGER = logging.getLogger(__name__)
+STAGING = "OctoPrintArchiveStaging"
 IDLE = frozenset({"Operational", "Offline"})
 
 
@@ -49,29 +51,34 @@ class Entry(TypedDict):
     children: NotRequired[list[Entry]]
 
 
-def request(key: str, endpoint: str, *, delete: bool = False) -> dict[str, object]:
+def request(key: str, endpoint: str, *, move_to: str | None = None) -> dict[str, object]:
     """Call OctoPrint without forwarding credentials through redirects or proxies.
 
     Args:
         key: OctoPrint application key.
         endpoint: Path relative to the API root.
-        delete: Remove a verified file instead of reading metadata.
+        move_to: Optional non-overwriting destination inside local storage.
 
     Returns:
-        The JSON response or an empty mapping for a successful deletion.
+        The JSON response from OctoPrint.
 
     Raises:
         RuntimeError: The server returned an unexpected status.
     """
     with closing(HTTPConnection("127.0.0.1", 5000, timeout=60)) as connection:
-        connection.request(
-            "DELETE" if delete else "GET", f"/api/{endpoint}", headers={"X-Api-Key": key}
-        )
+        headers = {"X-Api-Key": key}
+        body = None
+        if move_to:
+            headers["Content-Type"] = "application/json"
+            body = json.dumps({"command": "move", "destination": move_to})
+
+        method = "POST" if move_to else "GET"
+        connection.request(method, f"/api/{endpoint}", body, headers)
         response = connection.getresponse()
-        if response.status != (204 if delete else 200):
+        if response.status != (201 if move_to else 200):
             raise RuntimeError(f"OctoPrint returned {response.status} for {endpoint}")
 
-        return {} if delete else json.load(response)
+        return json.load(response)
 
 
 def printer_status(key: str) -> tuple[str, str | None]:
@@ -98,6 +105,9 @@ def gcode(entries: list[Entry]) -> Iterator[Entry]:
         Local machine code entries.
     """
     for entry in entries:
+        if entry.get("path") == STAGING:
+            continue
+
         if entry["type"] == "folder":
             yield from gcode(entry.get("children", []))
         elif entry["type"] == "machinecode":
@@ -225,6 +235,52 @@ def validate_paths(path: str, target: Path) -> None:
         raise OSError(f"Unsafe or missing file {path!r}")
 
 
+def retire_verified(
+    key: str, endpoint: str, source: Path, target: Path, before: os.stat_result
+) -> None:
+    """Isolate the moved file from uploads before checking and unlinking it.
+
+    Args:
+        key: OctoPrint application key.
+        endpoint: Source file API endpoint.
+        source: Original upload path.
+        target: Verified archive copy.
+        before: Source identity before copying.
+
+    Raises:
+        OSError: The staging location or captured file is unsafe.
+    """
+    staging = UPLOADS / STAGING
+    staging.mkdir(exist_ok=True)
+    if staging.resolve() != staging or staging.stat().st_dev != target.stat().st_dev:
+        raise OSError("Archive staging requires a local directory on the archive volume")
+
+    staged = staging / f"{uuid4().hex}{source.suffix}"
+    LOGGER.info("Moving %s via %s", source, staged)
+    with source.open("rb") as original:
+        pinned = os.fstat(original.fileno())
+        if (
+            not os.path.samestat(before, pinned)
+            or pinned.st_ctime_ns != before.st_ctime_ns
+        ):
+            raise OSError("Upload changed before staging")
+
+        request(key, endpoint, move_to=staged.relative_to(UPLOADS).as_posix())
+        if not os.path.samestat(pinned, staged.lstat()):
+            raise OSError(f"Replacement upload retained in OctoPrint at {staged}")
+
+        private = Path(mkdtemp(dir=ARCHIVE, prefix=".pending-"))
+        captured = private / source.name
+        LOGGER.info("Isolating %s at %s", staged, captured)
+        staged.rename(captured)
+        same_file = os.path.samestat(before, captured.lstat())
+        if not same_file or checksum(captured) != checksum(target):
+            raise OSError(f"Changed upload preserved at {captured}")
+
+        captured.unlink()
+        private.rmdir()
+
+
 def archive_file(key: str, entry: Entry, target: Path) -> bool:
     """Remove one original only after verifying its archive and rechecking the job.
 
@@ -234,7 +290,7 @@ def archive_file(key: str, entry: Entry, target: Path) -> bool:
         target: Archive destination.
 
     Returns:
-        Whether OctoPrint confirmed removal.
+        Whether the verified original was retired.
     """
     path = entry["path"]
     source = UPLOADS / path
@@ -255,7 +311,7 @@ def archive_file(key: str, entry: Entry, target: Path) -> bool:
         LOGGER.warning("Skipping removal of %s after file or job change", path)
         return False
 
-    request(key, endpoint, delete=True)
+    retire_verified(key, endpoint, source, target, before)
     LOGGER.info("Archived %s to %s", path, target)
     return True
 
