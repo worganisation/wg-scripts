@@ -21,7 +21,9 @@ sudo systemctl enable --now octoprint-archive.timer
 journalctl -u octoprint-archive.service
 ```
 
-The script verifies a SHA-256 copy in `/home/worgarside/print-archive/YYYY/MM/` before removing the original through OctoPrint. The month is the last activity month in UTC. Subfolders are preserved. A matching copy can be reused on retry. A conflicting copy leaves the original in place and logs a warning. Archives remain on the same Pi indefinitely. To restore a file, upload its G-code through OctoPrint. Print history is not restored.
+The script compares the archive copy with the source using SHA-256 and checks it against OctoPrint’s upload hash when available. Only a verified copy permits removal through OctoPrint. Files live in `/home/worgarside/print-archive/YYYY/MM/` by last activity month in UTC, preserving subfolders. Archives remain on the same Pi indefinitely. Re-uploading a file restores its G-code without its print history.
+
+If a copy fails verification or conflicts with an existing archive, the script keeps the original, logs the affected path and continues with the next file. Matching copies can be reused on retry. The service reports a failed run after processing the batch if any files failed. Check the journal for the counts and individual errors. A busy printer stops further archiving.
 
 ## Development
 

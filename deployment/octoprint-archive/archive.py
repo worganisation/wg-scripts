@@ -10,7 +10,7 @@ import shutil
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from hashlib import file_digest
-from http.client import HTTPConnection
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
@@ -44,6 +44,7 @@ class Entry(TypedDict):
     path: str
     type: str
     date: float
+    hash: NotRequired[str | None]
     prints: NotRequired[Prints | None]
     children: NotRequired[list[Entry]]
 
@@ -136,30 +137,51 @@ def checksum(path: Path) -> bytes:
         return file_digest(stream, "sha256").digest()
 
 
-def copy_verified(source: Path, target: Path) -> None:
+def verify_archive(path: Path, digest: bytes, upload_hash: str | None) -> None:
+    """Verify the archive against the source and OctoPrint's upload record.
+
+    Args:
+        path: Temporary or existing archive copy.
+        digest: SHA-256 of the source file.
+        upload_hash: OctoPrint's SHA-1 when recorded.
+
+    Raises:
+        OSError: The copy differs from either reference.
+    """
+    if checksum(path) != digest:
+        raise OSError("Archive differs from the source")
+
+    if upload_hash:
+        with path.open("rb") as stream:
+            if file_digest(stream, "sha1").hexdigest() != upload_hash:
+                raise OSError("Archive differs from the recorded upload")
+
+
+def copy_verified(source: Path, target: Path, upload_hash: str | None) -> None:
     """Publish a complete copy without overwriting another archive.
 
     Args:
         source: Original G-code.
         target: Destination under the archive root.
+        upload_hash: OctoPrint's SHA-1 when recorded.
 
     Raises:
-        OSError: The copy failed or the destination contains different bytes.
+        FileExistsError: The archive path is a symbolic link.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
     digest = checksum(source)
     if target.exists():
-        if target.is_symlink() or checksum(target) != digest:
+        if target.is_symlink():
             raise FileExistsError(f"Archive conflict at {target}")
 
+        verify_archive(target, digest, upload_hash)
         return
 
     with NamedTemporaryFile(dir=target.parent) as temp, source.open("rb") as stream:
         shutil.copyfileobj(stream, temp)
         temp.flush()
         os.fsync(temp.fileno())
-        if checksum(Path(temp.name)) != digest:
-            raise OSError(f"Copy verification failed for {source}")
+        verify_archive(Path(temp.name), digest, upload_hash)
 
         os.link(temp.name, target)
 
@@ -182,76 +204,120 @@ def local_files(key: str) -> Iterator[Entry]:
     return gcode(cast("list[Entry]", listing["files"]))
 
 
-def run(key: str, *, apply: bool) -> None:
+def validate_paths(path: str, target: Path) -> None:
+    """Check the upload and archive locations before accessing a file.
+
+    Args:
+        path: Relative upload path.
+        target: Proposed archive location.
+
+    Raises:
+        OSError: The source is missing or either path is unsafe.
+    """
+    source = UPLOADS / path
+    if (
+        Path(path).is_absolute()
+        or ".." in source.parts
+        or source.resolve() != source
+        or not target.resolve().is_relative_to(ARCHIVE)
+        or not source.is_file()
+    ):
+        raise OSError(f"Unsafe or missing file {path!r}")
+
+
+def archive_file(key: str, entry: Entry, target: Path) -> bool:
+    """Remove one original only after verifying its archive and rechecking the job.
+
+    Args:
+        key: OctoPrint application key.
+        entry: Listed file and print metadata.
+        target: Archive destination.
+
+    Returns:
+        Whether OctoPrint confirmed removal.
+    """
+    path = entry["path"]
+    source = UPLOADS / path
+    before = source.stat()
+    copy_verified(source, target, entry.get("hash"))
+
+    endpoint = f"files/local/{quote(path)}"
+    current = request(key, endpoint)
+    state, selected = printer_status(key)
+    after = source.stat()
+    if (
+        state not in IDLE
+        or path == selected
+        or any(current.get(k) != entry.get(k) for k in ("date", "hash", "size", "prints"))
+        or after.st_ino != before.st_ino
+        or after.st_ctime_ns != before.st_ctime_ns
+    ):
+        LOGGER.warning("Skipping removal of %s after file or job change", path)
+        return False
+
+    request(key, endpoint, delete=True)
+    LOGGER.info("Archived %s to %s", path, target)
+    return True
+
+
+def run(key: str, *, apply: bool) -> int:
     """Preview or archive inactive files while the printer is idle.
 
     Args:
         key: OctoPrint application key.
         apply: Allow verified copies and API removal.
+
+    Returns:
+        Number of file failures after processing the batch.
     """
     state, selected = printer_status(key)
     if apply and state not in IDLE:
         LOGGER.info("Skipping archive while printer is %s", state)
-        return
+        return 0
 
     now = datetime.now(UTC)
     count = 0
+    failures = 0
 
     for entry in local_files(key):
-        path = entry["path"]
-        if path == selected or (target := destination(entry, now)) is None:
+        try:
+            path = entry["path"]
+            target = destination(entry, now)
+        except KeyError, TypeError, ValueError, OverflowError, OSError:
+            LOGGER.exception("Invalid file metadata for %r", entry.get("path"))
+            failures += 1
             continue
 
-        source = UPLOADS / path
-        if (
-            Path(path).is_absolute()
-            or ".." in source.parts
-            or source.resolve() != source
-            or not target.resolve().is_relative_to(ARCHIVE)
-        ):
-            LOGGER.warning("Skipping unsafe path %r", path)
+        if target is None:
             continue
 
-        if not apply:
-            LOGGER.info("Would archive %s to %s", path, target)
-            count += 1
-            continue
+        if apply:
+            state, selected = printer_status(key)
+            if state not in IDLE:
+                LOGGER.info("Stopping archive while printer is %s", state)
+                break
 
-        before = source.stat()
-        if not source.is_file():
-            LOGGER.warning("Skipping non-file %s", path)
+        if path == selected:
             continue
 
         try:
-            copy_verified(source, target)
-        except FileExistsError:
-            LOGGER.warning("Keeping %s due to an archive conflict", path)
-            continue
+            validate_paths(path, target)
+            if not apply:
+                LOGGER.info("Would archive %s to %s", path, target)
+                count += 1
+            else:
+                count += int(archive_file(key, entry, target))
+        except OSError, HTTPException, RuntimeError, json.JSONDecodeError:
+            LOGGER.exception("Failed to archive %r", path)
+            failures += 1
 
-        endpoint = f"files/local/{quote(path)}"
-        current = request(key, endpoint)
-        state, selected = printer_status(key)
-        after = source.stat()
-        if state not in IDLE:
-            LOGGER.info("Stopping archive while printer is %s", state)
-            break
-
-        if (
-            path == selected
-            or any(
-                current.get(k) != entry.get(k) for k in ("date", "hash", "size", "prints")
-            )
-            or after.st_ino != before.st_ino
-            or after.st_ctime_ns != before.st_ctime_ns
-        ):
-            LOGGER.warning("Keeping changed or selected file %s", path)
-            continue
-
-        request(key, endpoint, delete=True)
-        LOGGER.info("Archived %s to %s", path, target)
-        count += 1
-
-    LOGGER.info("%s %d files", "Archived" if apply else "Would archive", count)
+    LOGGER.info(
+        "%s %d files, %d failed",
+        "Archived" if apply else "Would archive",
+        count,
+        failures,
+    )
+    return failures
 
 
 if __name__ == "__main__":
@@ -261,4 +327,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     api_key = (Path.home() / ".config/octoprint-archive.key").read_text().strip()
-    run(api_key, apply=args.apply)
+    if run(api_key, apply=args.apply):
+        raise SystemExit(1)
