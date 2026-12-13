@@ -38,6 +38,38 @@ if ! [[ $TAG =~ ^[0-9]+(\.[0-9]+){2}(-[0-9A-Za-z.]+)?$ ]]; then
     exit 1
 fi
 
+ref=$TAG
+targets=(
+    'OctoPi worgarside 10.0.0.50'
+    'MtrxPi pi 10.0.0.51'
+    'GrowPi worgarside 10.0.0.53'
+    'VaultPi worgarside 10.0.0.241'
+    'VSMPPi worgarside 10.0.0.52'
+)
+
+if (($# > 1)); then
+    echo '::error::Specify exactly one Pi for catch-up'
+    exit 1
+fi
+
+if (($# == 1)); then
+    selected_target=
+    for target in "${targets[@]}"; do
+        if [[ ${target%% *} == "$1" ]]; then
+            selected_target=$target
+            break
+        fi
+    done
+
+    if [[ -z $selected_target ]]; then
+        echo '::error::Choose a Pi by its exact name from the deployment inventory'
+        exit 1
+    fi
+
+    targets=("$selected_target")
+    ref="refs/tags/$TAG"
+fi
+
 mkdir -p "$(dirname "$RESULTS_FILE")"
 log=$(mktemp)
 trap 'rm -f "$log" "$RESULTS_FILE.tmp"' EXIT
@@ -46,13 +78,14 @@ printf '## Deploy %s\n\n| Pi | Result |\n| --- | --- |\n' "$TAG" >> "$GITHUB_STE
 ok=0
 total=0
 
-while read -r name user host; do
+for target in "${targets[@]}"; do
+    read -r name user host <<< "$target"
     reason=
     echo "::group::Deploy ${TAG} → ${name}"
     if [[ $SSH_SETUP != success ]]; then
         reason='LAN SSH setup failed before deployment'
     elif ssh -n -F "$SSH_CONFIG" "${user}@${host}" \
-        "bash -lc 'cd /home/${user}/wg-scripts && just deploy ${TAG}'" > "$log" 2>&1; then
+        "bash -lc 'cd /home/${user}/wg-scripts && just deploy ${ref}'" > "$log" 2>&1; then
         cat "$log"
         ok=$((ok + 1))
     else
@@ -71,17 +104,15 @@ while read -r name user host; do
     printf '%s\t%s\n' "$name" "${reason:-OK}" >> "$RESULTS_FILE.tmp"
     printf '| %s | %s |\n' "$name" "${reason:-OK}" >> "$GITHUB_STEP_SUMMARY"
     total=$((total + 1))
-done <<'HOSTS'
-OctoPi worgarside 10.0.0.50
-MtrxPi pi 10.0.0.51
-GrowPi worgarside 10.0.0.53
-VaultPi worgarside 10.0.0.241
-VSMPPi worgarside 10.0.0.52
-HOSTS
+done
 
 mv "$RESULTS_FILE.tmp" "$RESULTS_FILE"
 printf '\nSucceeded: %d / %d\n\nFailed: %d / %d\n' "$ok" "$total" "$((total - ok))" "$total" >> "$GITHUB_STEP_SUMMARY"
 if ((ok == 0)); then
-    echo "::error::All ${total} Pi deployments failed"
+    if (($# == 1)); then
+        echo "::error::Deployment to ${name} failed: ${reason}"
+    else
+        echo "::error::All ${total} Pi deployments failed"
+    fi
     exit 1
 fi

@@ -35,11 +35,17 @@ releases are cut by python-semantic-release on `main`.
 
 ## Auto-deploy on release
 
-Manually dispatch Semantic Release on `main` to publish a version. Stable published releases trigger the CC self-hosted Linux runner to deploy that tag over direct LAN SSH. The [deployment script](.github/scripts/deploy-pis.sh) targets `worgarside@10.0.0.50` (OctoPi), `pi@10.0.0.51` (MtrxPi), `worgarside@10.0.0.53` (GrowPi), `worgarside@10.0.0.241` (VaultPi), and `worgarside@10.0.0.52` (VSmPi). Infrastructure owns the runner's TCP 22 allowlist.
+Manually dispatch Semantic Release on `main` to publish a version. Stable published releases trigger the CC self-hosted Linux runner to deploy that tag over direct LAN SSH. The [deployment script](.github/scripts/deploy-pis.sh) targets `worgarside@10.0.0.50` (OctoPi), `pi@10.0.0.51` (MtrxPi), `worgarside@10.0.0.53` (GrowPi), `worgarside@10.0.0.241` (VaultPi), and `worgarside@10.0.0.52` (VSMPPi). Infrastructure owns the runner's TCP 22 allowlist.
 
-The runner invokes `just deploy <tag>` in `/home/<user>/wg-scripts`. The GitHub job summary and Slack release thread list which Pis deployed and the reason for each failure. The job fails if no host succeeds. Re-run the original release deployment to retry the same tag, including after powering on an offline Pi. Publish a reviewed revert release for a source rollback. Deployments serialize across releases so two tags cannot update the Pis concurrently.
+The runner invokes `just deploy <tag>` in `/home/<user>/wg-scripts`. The GitHub job summary and Slack release thread list which Pis deployed and the reason for each failure. The job fails if no host succeeds. Re-run the original release deployment to retry that tag across the fleet. Publish a reviewed revert release for a source rollback. Deployments serialize across releases so two tags cannot update the Pis concurrently.
 
 Before publishing a release without `pi_stats.service`, complete the [consumer handoff and unit retirement](deployment/pi-telegraf/README.md#retire-an-existing-pi-stats-service) on every deployment target that has the publisher installed. Apply the same procedure before a manual upgrade, including when bringing an offline Pi back into service.
+
+### Catch up one Pi
+
+1. Bring the Pi online and confirm its [SSH setup](#one-time-pi-setup) and [Telegraf enrollment](deployment/pi-telegraf/README.md#enroll-a-pi). Verify fresh uptime and hardware metrics in InfluxDB, and complete the [Pi Stats retirement procedure](deployment/pi-telegraf/README.md#retire-an-existing-pi-stats-service) if either systemd scope has the legacy unit.
+2. In GitHub Actions, open **Deploy Release**, choose **Run workflow** from `main`, enter the exact Pi name from the list above (for example, `VSMPPi`), and confirm the telemetry prerequisites. The run resolves the latest published stable release and uses the same deployment lock and LAN SSH configuration as fleet releases.
+3. Check the run's job summary or `pi-deploy` artifact for the selected Pi's result. An unreachable Pi fails the run with its SSH diagnostic. Once the Pi is reachable, start a fresh catch-up run. After success, check that the Pi reports fresh uptime and the expected `wg_scripts.version` in InfluxDB.
 
 ### One-time Pi setup
 
