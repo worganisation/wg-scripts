@@ -5,6 +5,16 @@ on:
   release:
     types:
       - published
+  workflow_dispatch:
+    inputs:
+      pi:
+        description: Exact Pi name from the deployment inventory (for example, VSMPPi)
+        required: true
+        type: string
+      telemetry_ready:
+        description: Verified Telegraf is reporting and retired any Pi Stats units
+        required: true
+        type: boolean
 
 permissions:
   contents: read
@@ -12,15 +22,42 @@ permissions:
 concurrency:
   group: wg-scripts-deploy
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
     name: Deploy
-    if: '!github.event.release.prerelease'
+    if: >-
+      (github.event_name == 'release' && !github.event.release.prerelease) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
     environment: production-deploy
     runs-on: [self-hosted, linux, x64, cc, iac, opentofu]
     timeout-minutes: 15
     steps:
+      - name: Resolve latest stable release
+        id: latest
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          TELEMETRY_READY: ${{ inputs.telemetry_ready }}
+        with:
+          result-encoding: string
+          script: |
+            if (process.env.TELEMETRY_READY !== 'true') {
+              core.setFailed('Verify the Telegraf and Pi Stats prerequisites before running catch-up.')
+              return
+            }
+
+            const { data: release } = await github.rest.repos.getLatestRelease(context.repo)
+            if (release.draft || release.prerelease || !release.published_at ||
+                !/^\d+\.\d+\.\d+$/.test(release.tag_name)) {
+              core.setFailed('The latest published release does not have a stable version tag.')
+              return
+            }
+
+            return release.tag_name
+
       - name: Check out deployment script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,11 +75,17 @@ jobs:
       - name: Deploy to Pis
         if: ${{ !cancelled() && steps.ssh.outcome != 'skipped' }}
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          TAG: ${{ steps.latest.outputs.result || github.event.release.tag_name }}
+          TARGET_PI: ${{ inputs.pi }}
           SSH_CONFIG: ${{ steps.ssh.outputs.config }}
           SSH_SETUP: ${{ steps.ssh.outcome }}
           RESULTS_FILE: ${{ runner.temp }}/pi-deploy-${{ github.run_id }}-${{ github.run_attempt }}/results.tsv
-        run: bash .github/scripts/deploy-pis.sh
+        run: |
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            bash .github/scripts/deploy-pis.sh "$TARGET_PI"
+          else
+            bash .github/scripts/deploy-pis.sh
+          fi
 
       - name: Save per-Pi deployment results
         if: ${{ !cancelled() && steps.ssh.outcome != 'skipped' }}
