@@ -7,18 +7,23 @@ import json
 import logging
 import os
 import shutil
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime, timedelta
 from hashlib import file_digest
 from http.client import HTTPConnection, HTTPException
+from io import BufferedReader
 from pathlib import Path
+from subprocess import (  # ruff: ignore[suspicious-subprocess-import] — GNU dd provides aligned direct reads.
+    PIPE,
+    Popen,
+)
 from tempfile import NamedTemporaryFile, mkdtemp
 from typing import TYPE_CHECKING, NotRequired, TypedDict, cast
 from urllib.parse import quote
 from uuid import uuid4
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Generator, Iterator
 
 UPLOADS = Path.home() / ".octoprint/uploads"
 ARCHIVE = Path.home() / "print-archive"
@@ -134,6 +139,33 @@ def destination(entry: Entry, now: datetime) -> Path | None:
     return ARCHIVE / timestamp.strftime("%Y/%m") / entry["path"]
 
 
+@contextmanager
+def disk_reader(path: Path) -> Generator[BufferedReader]:
+    """Read a regular file on OctoPi without using the filesystem page cache.
+
+    Args:
+        path: File on the local archive or upload filesystem.
+
+    Yields:
+        Stream of bytes read directly from disk.
+
+    Raises:
+        OSError: The direct read could not be completed.
+    """
+    with Popen(  # ruff: ignore[subprocess-without-shell-equals-true] — Fixed executable and flags, with a literal input path.
+        ["/bin/dd", f"if={path}", "iflag=direct", "bs=1M", "status=none"],
+        stdout=PIPE,
+    ) as reader:
+        if not isinstance(reader.stdout, BufferedReader):
+            raise OSError(f"No direct read stream for {path}")
+
+        with reader.stdout as stream:
+            yield stream
+
+        if reader.wait():
+            raise OSError(f"Direct read failed for {path}")
+
+
 def checksum(path: Path) -> bytes:
     """Hash the complete file.
 
@@ -143,7 +175,7 @@ def checksum(path: Path) -> bytes:
     Returns:
         SHA-256 digest.
     """
-    with path.open("rb") as stream:
+    with disk_reader(path) as stream:
         return file_digest(stream, "sha256").digest()
 
 
@@ -162,7 +194,7 @@ def verify_archive(path: Path, digest: bytes, upload_hash: str | None) -> None:
         raise OSError("Archive differs from the source")
 
     if upload_hash:
-        with path.open("rb") as stream:
+        with disk_reader(path) as stream:
             if file_digest(stream, "sha1").hexdigest() != upload_hash:
                 raise OSError("Archive differs from the recorded upload")
 
@@ -186,9 +218,10 @@ def copy_verified(source: Path, target: Path, upload_hash: str | None) -> None:
 
         verify_archive(target, digest, upload_hash)
     else:
-        with NamedTemporaryFile(dir=target.parent) as temp, source.open("rb") as stream:
+        with NamedTemporaryFile(dir=target.parent) as temp, disk_reader(source) as stream:
             shutil.copyfileobj(stream, temp)
             temp.flush()
+            os.fsync(temp.fileno())
             verify_archive(Path(temp.name), digest, upload_hash)
 
             os.link(temp.name, target)
