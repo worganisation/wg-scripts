@@ -1,0 +1,12 @@
+[Unit]
+Description=Archive inactive OctoPrint G-code
+
+[Service]
+Type=oneshot
+User=worgarside
+WorkingDirectory=/home/worgarside/wg-scripts
+ExecStart=/home/worgarside/wg-scripts/.venv/bin/python deployment/octoprint-archive/archive.py --apply
+Nice=15
+IOSchedulingClass=idle
+UMask=0077
+NoNewPrivileges=true

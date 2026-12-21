@@ -1,0 +1,8 @@
+[Unit]
+Description=Check OctoPrint files nightly
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+
+[Install]
+WantedBy=timers.target
