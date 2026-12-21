@@ -185,15 +185,26 @@ def copy_verified(source: Path, target: Path, upload_hash: str | None) -> None:
             raise FileExistsError(f"Archive conflict at {target}")
 
         verify_archive(target, digest, upload_hash)
-        return
+    else:
+        with NamedTemporaryFile(dir=target.parent) as temp, source.open("rb") as stream:
+            shutil.copyfileobj(stream, temp)
+            temp.flush()
+            verify_archive(Path(temp.name), digest, upload_hash)
 
-    with NamedTemporaryFile(dir=target.parent) as temp, source.open("rb") as stream:
-        shutil.copyfileobj(stream, temp)
-        temp.flush()
-        os.fsync(temp.fileno())
-        verify_archive(Path(temp.name), digest, upload_hash)
+            os.link(temp.name, target)
 
-        os.link(temp.name, target)
+    with target.open("rb") as archive:
+        os.fsync(archive.fileno())
+
+    for parent in target.parents:
+        directory = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+
+        if parent == ARCHIVE.parent:
+            break
 
 
 def local_files(key: str) -> Iterator[Entry]:
@@ -281,6 +292,25 @@ def retire_verified(
         private.rmdir()
 
 
+def print_record(prints: Prints | None) -> dict[str, object]:
+    """Normalize the print history returned by OctoPrint's list and detail APIs.
+
+    Args:
+        prints: Print statistics from either API.
+
+    Returns:
+        Print statistics with empty optional fields omitted.
+    """
+    if not prints:
+        return {}
+
+    record = {k: v for k, v in prints.items() if v is not None and k != "last"}
+    if last := prints.get("last"):
+        record["last"] = {k: v for k, v in last.items() if v is not None}
+
+    return record
+
+
 def archive_file(key: str, entry: Entry, target: Path) -> bool:
     """Remove one original only after verifying its archive and rechecking the job.
 
@@ -298,13 +328,18 @@ def archive_file(key: str, entry: Entry, target: Path) -> bool:
     copy_verified(source, target, entry.get("hash"))
 
     endpoint = f"files/local/{quote(path)}"
-    current = request(key, endpoint)
+    current = request(key, f"{endpoint}?recursive=true")
+    current_prints = cast("Prints | None", current.get("prints"))
+    metadata_changed = any(
+        current.get(k) != entry.get(k) for k in ("date", "hash", "size")
+    ) or print_record(current_prints) != print_record(entry.get("prints"))
+
     state, selected = printer_status(key)
     after = source.stat()
     if (
         state not in IDLE
         or path == selected
-        or any(current.get(k) != entry.get(k) for k in ("date", "hash", "size", "prints"))
+        or metadata_changed
         or after.st_ino != before.st_ino
         or after.st_ctime_ns != before.st_ctime_ns
     ):
