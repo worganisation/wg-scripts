@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v3.2.0 (2026-12-21)
+
+### Features
+
+- Archive inactive OctoPrint files on a nightly timer
+  ([#460](https://github.com/worganisation/wg-scripts/pull/460),
+  [`64f74a3`](https://github.com/worganisation/wg-scripts/commit/64f74a3e084d07bf109e0070b96cb061ec435fa7))
+
+- Catch up a single Pi on the latest release
+  ([#461](https://github.com/worganisation/wg-scripts/pull/461),
+  [`fc28d85`](https://github.com/worganisation/wg-scripts/commit/fc28d853990b531d4db9e6b4fad21ead25d59290))
+
+
 ## v3.1.1 (2026-12-10)
 
 ### Bug Fixes
