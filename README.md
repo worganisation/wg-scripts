@@ -2,31 +2,6 @@
 
 Raspberry Pi services for MQTT, GPIO, DHT22, and system stats.
 
-## OctoPi print archive
-
-The [OctoPi archive timer](deployment/octoprint-archive/) runs at 03:00 local time. It keeps local G-code for seven days when the **latest** print succeeded and 30 days otherwise, including files with no print history. Age starts at the later of upload and last print. A busy printer skips the run. The selected file stays in OctoPrint.
-
-On OctoPi, save an OctoPrint application key for a user with status, file listing, upload and deletion permissions in `/home/worgarside/.config/octoprint-archive.key` as a single line readable only by `worgarside` (mode `0600`). From the deployed checkout at `/home/worgarside/wg-scripts`, preview the candidates before enabling the timer.
-
-```fish
-.venv/bin/python deployment/octoprint-archive/archive.py
-```
-
-Install the units on OctoPi only. Repeat the install and reload when the units change. The service runs the script from the deployed release with `--apply`.
-
-```fish
-sudo install -m 0644 deployment/octoprint-archive/octoprint-archive.{service,timer} /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now octoprint-archive.timer
-journalctl -u octoprint-archive.service
-```
-
-The script syncs each archive copy to disk and reads both the source and copy directly from storage to compare their SHA-256 digests. When OctoPrint has a recorded upload hash, the copy must match that hash too. OctoPrint moves the verified upload into the reserved `OctoPrintArchiveStaging` folder. The script then renames it into a private directory outside uploads on the same filesystem. It removes only that private file after checking its device, inode and SHA-256 against the original identity and archived bytes. Files live in `/home/worgarside/print-archive/YYYY/MM/` by last activity month in UTC, preserving subfolders. Archives remain on the same Pi indefinitely. Re-uploading a file restores its G-code without its print history.
-
-If a copy fails verification or conflicts with an existing archive, the script keeps the original, logs the affected path and continues with the next file. Matching copies can be reused on retry. The service reports a failed run after processing the batch if any files failed. Check the journal for the counts and individual errors. A busy printer stops further archiving.
-
-If an upload changes during the move or the service is interrupted, check the journal for the staging path and look for `.pending-*` directories under `/home/worgarside/print-archive/`. These locations are excluded from automatic archiving. Recover a retained file by uploading it under a fresh name to avoid replacing a newer upload.
-
 ## Development
 
 Requires Python 3.14+ and [uv](https://docs.astral.sh/uv/).
